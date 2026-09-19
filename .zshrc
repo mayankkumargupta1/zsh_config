@@ -1,198 +1,109 @@
-# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-# Initialization code that may require console input (password prompts, [y/n]
-# confirmations, etc.) must go above this block; everything else may go below.
-#if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-#  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-#fi
+# ==============================================================================
+# SoftShell — Required Dependencies Setup (Arch Linux)
+# ==============================================================================
+if [[ -f /etc/arch-release ]]; then
+  _missing_pacman=()
+  for _pkg in fzf zoxide starship pyenv fastfetch; do
+    if ! command -v "$_pkg" >/dev/null 2>&1; then
+      _missing_pacman+=("$_pkg")
+    fi
+  done
 
-# Display Pokemon-colorscripts
-# Project page: https://gitlab.com/phoneybadger/pokemon-colorscripts#on-other-distros-and-macos
+  _missing_aur=()
+  if ! command -v wl-copy >/dev/null 2>&1; then
+    _missing_aur+=("wl-clipboard")
+  fi
 
-# Set the directory we want to store zinit and plugins
-ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
-
-# Download Zinit, if it's not there yet
-if [ ! -d "$ZINIT_HOME" ]; then
-   mkdir -p "$(dirname $ZINIT_HOME)"
-   git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+  if [ ${#_missing_pacman[@]} -gt 0 ] || [ ${#_missing_aur[@]} -gt 0 ]; then
+    echo "🐚 [SoftShell] Installing required dependencies for fresh setup..."
+    if [ ${#_missing_pacman[@]} -gt 0 ]; then
+      echo "  → Installing pacman packages: ${_missing_pacman[*]}"
+      sudo pacman -S --noconfirm --needed "${_missing_pacman[@]}"
+    fi
+    if [ ${#_missing_aur[@]} -gt 0 ]; then
+      if command -v yay >/dev/null 2>&1; then
+        echo "  → Installing AUR packages with yay: ${_missing_aur[*]}"
+        yay -S --noconfirm --needed "${_missing_aur[@]}"
+      else
+        echo "  → Installing with pacman: ${_missing_aur[*]}"
+        sudo pacman -S --noconfirm --needed "${_missing_aur[@]}"
+      fi
+    fi
+  fi
+  unset _missing_pacman _missing_aur _pkg
 fi
 
-# Source/Load zinit
-source "${ZINIT_HOME}/zinit.zsh"
+# ==============================================================================
+# Oh My Zsh & Plugins Setup
+# ==============================================================================
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME="robbyrussell"
+ZSH_CUSTOM="$ZSH/custom"
 
+# Install Oh-My-Zsh if it doesn't exist
+if [ ! -d "$ZSH" ]; then
+  echo "Installing Oh-My-Zsh..."
+  git clone https://github.com/ohmyzsh/ohmyzsh.git "$ZSH" >/dev/null 2>&1
+fi
 
-# Add in Powerlevel10k
-#zinit ice depth=1; zinit light romkatv/powerlevel10k #downlload from git
+# Auto-fetch necessary plugins if they don't exist
+if [ ! -d "$ZSH_CUSTOM/plugins/zsh-autosuggestions" ]; then
+  echo "Installing zsh-autosuggestions..."
+  git clone https://github.com/zsh-users/zsh-autosuggestions "$ZSH_CUSTOM/plugins/zsh-autosuggestions" >/dev/null 2>&1
+fi
 
-# Add in zsh plugins > the big THR33 of termainal
-zinit light zsh-users/zsh-syntax-highlighting
-zinit light zsh-users/zsh-completions
-zinit light zsh-users/zsh-autosuggestions
-# fuzzy finder wit tab
-zinit light Aloxaf/fzf-tab
+if [ ! -d "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" ]; then
+  echo "Installing zsh-syntax-highlighting..."
+  git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" >/dev/null 2>&1
+fi
 
-# Add in snippets
-zinit snippet OMZP::git
-zinit snippet OMZP::sudo
-zinit snippet OMZP::archlinux
-zinit snippet OMZP::aws
-zinit snippet OMZP::kubectl
-zinit snippet OMZP::kubectx
-zinit snippet OMZP::command-not-found
+# Auto-install Fastfetch configuration if it doesn't exist
+if [ ! -d "$HOME/.config/fastfetch/.git" ]; then
+  echo "Installing Fastfetch configuration..."
+  mkdir -p "$HOME/.config"
+  git clone git@github.com:mayankkumargupta1/fastfetch_config.git "$HOME/.config/fastfetch" 2>/dev/null || \
+  git clone https://github.com/mayankkumargupta1/fastfetch_config.git "$HOME/.config/fastfetch" 2>/dev/null
+fi
 
-# Load completions
-autoload -Uz compinit && compinit
+plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
 
-zinit cdreplay -q
+source $ZSH/oh-my-zsh.sh
 
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-#[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-
-# INSTANT_PROMPT will not announce itself that i'm enabled
-typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-
-# Keybindings
-bindkey -e
-bindkey '^p' history-search-backward
-bindkey '^n' history-search-forward
-bindkey '^[w' kill-region
-
-# History and igore duplicate
+# ==============================================================================
+# History Configuration
+# ==============================================================================
+HISTFILE="$HOME/.zsh_history"
 HISTSIZE=10000
-HISTFILE=~/.zsh_history
-SAVEHIST=$HISTSIZE
-HISTDUP=erase
-setopt appendhistory
-setopt sharehistory
-setopt hist_ignore_space
-setopt hist_ignore_all_dups
-setopt hist_save_no_dups
-setopt hist_ignore_dups
-setopt hist_find_no_dups
+SAVEHIST=10000
 
-# Completion styling without uper lower erc
-zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-zstyle ':completion:*' menu no
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
-zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
+setopt HIST_IGNORE_ALL_DUPS
+setopt APPEND_HISTORY
+setopt INC_APPEND_HISTORY
+setopt SHARE_HISTORY
 
-# Aliases
-alias ls='ls --color'
-alias vim='nvim'
-alias v='nvim'
-alias cl='clear'
-alias la=tree
+# ==============================================================================
+# Custom Functions
+# ==============================================================================
 
-
-# Dirs
-alias ..="cd .."
-alias ...="cd ../.."
-alias ....="cd ../../.."
-alias .....="cd ../../../.."
-alias ......="cd ../../../../.."
-
-# Git
-alias gc="git commit -m"
-alias gca="git commit -a -m"
-alias gp="git push origin "
-alias gpu="git pull origin"
-alias gst="git status"
-alias glog="git log --graph --topo-order --pretty='%w(100,0,6)%C(yellow)%h%C(bold)%C(black)%d %C(cyan)%ar %C(green)%an%n%C(bold)%C(white)%s %N' --abbrev-commit"
-alias gdiff="git diff"
-alias gco="git checkout"
-alias gb='git branch'
-alias gba='git branch -a'
-alias gadd='git add'
-alias ga='git add -p'
-alias gcoall='git checkout -- .'
-alias gr='git remote'
-alias gre='git reset'
-
-# Eza
-alias l="eza -l --icons --git -a"
-alias lt="eza --tree --level=2 --long --icons --git"
-
-# system
-alias fuckoff='shutdown now'
-
-function ranger {
-	local IFS=$'\t\n'
-	local tempfile="$(mktemp -t tmp.XXXXXX)"
-	local ranger_cmd=(
-		command
-		ranger
-		--cmd="map Q chain shell echo %d > "$tempfile"; quitall"
-	)
-
-	${ranger_cmd[@]} "$@"
-	if [[ -f "$tempfile" ]] && [[ "$(cat -- "$tempfile")" != "$(echo -n `pwd`)" ]]; then
-		cd -- "$(cat "$tempfile")" || return
-	fi
-	command rm -f -- "$tempfile" 2>/dev/null
+# Automatically list directory contents upon changing directories
+cd() {
+  builtin cd "$@" && ls
 }
-alias rr='ranger'
 
-## aother cool rustbased file manager inside terminal
-alias fs='yazi'
+# Fastfetch
+alias fetch="fastfetch"
 
-## tmux
-alias ta='tmux attach'
-# navigation
-cx() { cd "$@" && l; }
-fcd() { cd "$(find . -type d -not -path '*/.*' | fzf)" && l; }
-f() { echo "$(find . -type f -not -path '*/.*' | fzf)" | pbcopy }
-fv() { nvim "$(find . -type f -not -path '*/.*' | fzf)" }
-
-# Shell integrations
-eval "$(fzf --zsh)"
-eval "$(zoxide init --cmd cd zsh)"
-
-## [Completion]
-## Completion scripts setup. Remove the following line to uninstall
-[[ -f /home/aura/.dart-cli-completion/zsh-config.zsh ]] && . /home/aura/.dart-cli-completion/zsh-config.zsh || true
-## [/Completion]
-export STARSHIP_CONFIG=~/.config/starship/starship.toml
-eval "$(starship init zsh)"
-
-# Run Frontend Vite Dev Server
-alias nrd="npm run dev"
-alias brd="bun run dev"
-
-# sys
-alias foff="shutdown now"
-alias fuckoff="shutdown now"
-# bun completions
-[ -s "/home/blackvortex/.bun/_bun" ] && source "/home/blackvortex/.bun/_bun"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-
-# Android Studio
-export ANDROID_HOME=$HOME/Android/Sdk
-export PATH=$PATH:$ANDROID_HOME/emulator
-export PATH=$PATH:$ANDROID_HOME/tools
-export PATH=$PATH:$ANDROID_HOME/tools/bin
-export PATH=$PATH:$ANDROID_HOME/platform-tools
-
-# nvm
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+# ==============================================================================
+# Execute on Startup
+# ==============================================================================
+fastfetch
+export PATH="/home/mayank/.local/npm/bin:$PATH"
+alias pro.affine.app="flatpak run pro.affine.app --password-store=\"gnome-libsecret\""
+export SPARK_HOME=/opt/apache-spark
+export PATH="$SPARK_HOME/bin:$PATH"
 
 
-export PATH=$PATH:/home/blackvortex/.spicetify
-
-# export PYENV_ROOT="$HOME/.pyenv"
-# [[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-# eval "$(pyenv init -)"
-
-export QT_QPA_PLATFORMTHEME="qt5ct"
-
-export PATH="$HOME/.local/bin:$PATH"
-export CAPACITOR_ANDROID_STUDIO_PATH="/usr/bin/android-studio"
-
-export PYENV_ROOT="$HOME/.pyenv"
-[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
+# Added by Antigravity CLI installer
+export PATH="/home/mayank/.local/bin:$PATH"
+export EDITOR=nvim
+export VISUAL=nvim
